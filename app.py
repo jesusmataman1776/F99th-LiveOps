@@ -396,13 +396,17 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "F99thDashboard/0.2.4-dev"
     sys_version = ""
 
-    def _headers(self, code: int, content_type: str, length: int) -> None:
+    def _headers(self, code: int, content_type: str, length: int, *, public_world: bool = False) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        if public_world:
+            self.send_header("Vary", "Origin")
+            if self.headers.get("Origin") == "https://f99th.com":
+                self.send_header("Access-Control-Allow-Origin", "https://f99th.com")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; "
@@ -461,7 +465,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world":
                 status = world_feed.combine(status, world_feed.current())
             payload = json.dumps(public_status(status, authorized), separators=(",", ":")).encode("utf-8")
-            self._headers(200, "application/json; charset=utf-8", len(payload))
+            self._headers(
+                200, "application/json; charset=utf-8", len(payload),
+                public_world=path == "/api/world" and not authorized,
+            )
             self.wfile.write(payload)
             return
         if path == "/health":
