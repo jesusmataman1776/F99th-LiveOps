@@ -1,11 +1,11 @@
 -- F99th Live Operations - pilot roster + live aircraft position probe (v0.2)
 -- Replace the earlier Hooks/F99thLiveOpsRoster.lua with this file.
--- Requires C:\F99th\LiveOps\telemetry and your existing working MissionScripting.lua.
+-- Requires C:\F99th\LiveOps\telemetry. File writes run in the trusted server hook.
 -- Does not modify DCSServerBot, SRS, LotAtc, Export.lua, or any mission file.
 -- Writes connected human pilots to pilots.json; aircraft details are read from
 -- a short-lived mission snapshot created through the DCS scripting API.
 -- No IPs, UCIDs, passwords, AI aircraft, or server commands appear in the feed.
--- Keep the Flask dashboard listening only on 127.0.0.1 until authenticated.
+-- Keep the dashboard bound to 127.0.0.1; public HTTPS is provided separately.
 
 local hook = {}
 local directory = [[C:\F99th\LiveOps\telemetry\]]
@@ -25,12 +25,11 @@ local function warn_once_per_minute(text)
     end
 end
 
--- Runs INSIDE DCS mission scripting. It writes ONLY human-crewed aircraft
--- position records; no return-value transfer between Lua states is needed.
+-- Runs INSIDE DCS mission scripting. It returns ONLY human-crewed aircraft
+-- position records. The trusted server hook writes the validated snapshot.
 -- The long string is never evaluated from an external user request.
 local mission_script = [==[
 local stamp = STAMP_PLACEHOLDER
-local target = [[C:\F99th\LiveOps\telemetry\aircraft.json]]
 
 local function jquote(s)
     s = tostring(s or '')
@@ -67,7 +66,7 @@ local function encode_unit(unit, side)
     )
 end
 
-local ok, err = pcall(function()
+do
     local rows = {}
     for _, side in ipairs({1, 2}) do
         for _, unit in ipairs(coalition.getPlayers(side) or {}) do
@@ -75,37 +74,36 @@ local ok, err = pcall(function()
             if good and row then rows[#rows + 1] = row end
         end
     end
-    local file, why = io.open(target, 'wb')
-    if not file then error('Unable to write aircraft.json: ' .. tostring(why)) end
-    file:write('{"stamp":' .. tostring(stamp) .. ',"aircraft":[' .. table.concat(rows, ',') .. ']}')
-    file:close()
-end)
-if not ok and env and env.info then
-    -- Errors stay in the local DCS log; no secrets or raw data go to Discord.
-    env.info('[F99th LiveOps] Position snapshot error: ' .. tostring(err))
+    return '{"stamp":' .. tostring(stamp) .. ',"aircraft":[' .. table.concat(rows, ',') .. ']}'
 end
 ]==]
 
 local function get_positions(now)
     local mission_code = mission_script:gsub('STAMP_PLACEHOLDER', tostring(now))
-    local command = 'a_do_script(' .. string.format('%q', mission_code) .. ')'
-    -- The mission state might be unavailable during a mission transition.
-    local ok, result, success = pcall(net.dostring_in, 'mission', command)
-    if not ok or success == false then
-        warn_once_per_minute('Mission snapshot not available: ' .. tostring(result))
+    -- The scripting state can be unavailable during mission transitions.
+    local ok, result, success = pcall(net.dostring_in, 'scripting', mission_code)
+    if not ok or success == false or type(result) ~= 'string' or #result > 2000000 then
+        warn_once_per_minute('Mission snapshot not available: ok=' .. tostring(ok) ..
+            ' success=' .. tostring(success) .. ' type=' .. type(result) ..
+            ((not ok or success == false) and (' detail=' .. tostring(result):sub(1, 200)) or ''))
         return nil
     end
-
-    local file = io.open(aircraft_path, 'rb')
-    if not file then return nil end
-    local raw = file:read('*a')
-    file:close()
-    local parsed_ok, parsed = pcall(net.json2lua, raw)
-    -- Check the timestamp to prevent publishing stale coordinates.
-    if not parsed_ok or type(parsed) ~= 'table' or tonumber(parsed.stamp) ~= now then
+    local parsed_ok, parsed = pcall(net.json2lua, result)
+    if not parsed_ok or type(parsed) ~= 'table' or tonumber(parsed.stamp) ~= now or
+        type(parsed.aircraft) ~= 'table' then
+        warn_once_per_minute('Invalid pilot snapshot')
         return nil
     end
-    if type(parsed.aircraft) ~= 'table' then return nil end
+    local file, why = io.open(aircraft_path, 'wb')
+    if file then
+        local saved, write_error = file:write(result)
+        local closed, close_error = file:close()
+        if not saved or not closed then
+            warn_once_per_minute('Unable to save aircraft.json: ' .. tostring(write_error or close_error))
+        end
+    else
+        warn_once_per_minute('Unable to open aircraft.json: ' .. tostring(why))
+    end
     local by_name = {}
     for _, plane in pairs(parsed.aircraft) do
         if type(plane) == 'table' then

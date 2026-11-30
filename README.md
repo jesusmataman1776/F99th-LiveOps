@@ -5,7 +5,7 @@ The F99th Live Ops dashboard displays DCS mission status, briefings, pilot posit
 ## Install on Windows
 
 1. Install Python 3.10 or later. Copy the repository contents to `C:\F99th\Dashboard`. On an existing installation, back up the dashboard and retain its local configuration.
-2. Create `C:\F99th\LiveOps\telemetry` on each DCS host. Copy the three Lua files from `hooks` to the active dedicated-server profile under `Saved Games\<DCS profile>\Scripts\Hooks`. Restart DCS at the next maintenance window. Confirm that the JSON files update during a mission.
+2. Create `C:\F99th\LiveOps\telemetry` on each DCS host. Copy the three Lua files from `hooks` to the active dedicated-server profile under `Saved Games\<DCS profile>\Scripts\Hooks`. Restart DCS at the next maintenance window. Confirm that the JSON files update during a mission. The position hooks use the `scripting` Lua state and write validated snapshots in the server hook. Do not relax mission sandbox settings for these hooks. Keep backups of working installations.
 3. On Georgia, run `py -3 C:\F99th\Dashboard\app.py --port 8765`. Open `http://127.0.0.1:8765/`. To start the map manually from the desktop, run `Launcher\Install-F99thLiveOpsShortcut.ps1` once, then use **F99th LiveOps Map**. Keep its console open.
 4. For existing Tailscale Funnel installations, check that the HTTPS route forwards to local TCP 8765. Verify the local map before testing the public URL.
 
@@ -28,3 +28,7 @@ The F99th Live Ops dashboard displays DCS mission status, briefings, pilot posit
 | hooks/ | Export DCS status, pilot roster and aircraft telemetry. |
 | assets/, Launcher/ | Supply dashboard graphics, the desktop icon and manual startup scripts. |
 
+
+## Maintenance and troubleshooting
+
+See [2026-11-29 Pennsylvania aircraft telemetry recovery](docs/maintenance/2026-11-29-pa-telemetry-recovery.md) for the fault history, recovery commands, verification criteria and rollback. The repository relay supports full aircraft feeds; deploy the matching relay and its helper files. A TCP listener alone does not prove that coordinates are fresh. Leave a manually started relay console open; automatic startup is a separate follow-up.
