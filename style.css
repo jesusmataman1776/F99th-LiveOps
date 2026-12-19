@@ -59,3 +59,6 @@
 .map-overlay-head{width:330px;box-sizing:border-box}
 
 .brand-logo{border-radius:0}.brief-link{margin:0 16px 16px;padding:10px 12px;border:1px solid #5486a3;border-radius:6px;background:#19364d;color:#b5edff;text-decoration:none;text-align:center;font-size:13px}.brief-link:hover{background:#244d67}.brief-link:focus-visible{outline:2px solid #6ee8ff;outline-offset:3px}.release-version{color:#99ddf1;font-weight:500;text-decoration:none;letter-spacing:0;margin-left:8px}.release-version:hover{text-decoration:underline}.services{margin-bottom:14px}
+
+.masthead + .operations-layout{margin-top:14px}
+@media(max-width:600px){.services{grid-template-columns:1fr}.service-label{white-space:normal}}
