@@ -409,7 +409,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        allow_joomla_frame = code == 200 and urlsplit(self.path).path in ("/", "/campaign", "/campaign.html")
+        frame_ancestors = "https://f99th.com https://www.f99th.com" if allow_joomla_frame else "'none'"
+        if not allow_joomla_frame:
+            self.send_header("X-Frame-Options", "DENY")
         if public_world:
             self.send_header("Vary", "Origin")
             if self.headers.get("Origin") == "https://f99th.com":
@@ -423,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
                          "img-src 'self' data: https://tile.openmaps.fr https://tile.openstreetmap.org https://basemaps.cartocdn.com; "
                          "font-src 'self' data:; "
                          "worker-src 'self'; child-src 'none'; "
-                         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                         f"object-src 'none'; frame-ancestors {frame_ancestors}; base-uri 'none'; form-action 'none'")
         self.end_headers()
 
     def do_GET(self) -> None:

@@ -88,6 +88,17 @@ class CampaignTest(unittest.TestCase):
                     urlopen(ga+'/api/campaign')
                 self.assertEqual(err.exception.code,503)
 
+    def test_joomla_frames(self):
+        with serve(app.Handler) as ga:
+            for path in ('/', '/campaign', '/campaign.html', '/campaign?test=1'):
+                with urlopen(ga+path) as res:
+                    self.assertIsNone(res.headers.get('X-Frame-Options'))
+                    self.assertIn('frame-ancestors https://f99th.com https://www.f99th.com;',
+                                  res.headers['Content-Security-Policy'])
+            with urlopen(ga+'/health') as res:
+                self.assertEqual(res.headers['X-Frame-Options'], 'DENY')
+                self.assertIn("frame-ancestors 'none';", res.headers['Content-Security-Policy'])
+
     def test_relay_acl(self):
         with serve(pennsy_feed.create_handler(Path('.'),set())) as pa:
             with self.assertRaises(HTTPError) as err:
