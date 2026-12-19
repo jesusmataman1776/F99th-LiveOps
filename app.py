@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import world_feed
+import campaign_feed
 import release_versions
 import server_details
 from live_details import red_authorized, red_access, public_status, clock_worker, internet_clock, dcs_version, srs_address
@@ -379,6 +380,12 @@ def collect_status() -> dict:
 
 
 ASSETS = {
+    "/campaign": ("campaign.html", "text/html; charset=utf-8"),
+    "/campaign.html": ("campaign.html", "text/html; charset=utf-8"),
+    "/campaign.js": ("campaign.js", "text/javascript; charset=utf-8"),
+    "/campaign.css": ("campaign.css", "text/css; charset=utf-8"),
+    "/vendor/leaflet.js": ("vendor/leaflet.js", "text/javascript; charset=utf-8"),
+    "/vendor/leaflet.css": ("vendor/leaflet.css", "text/css; charset=utf-8"),
     "/mgrs.js": ("mgrs.js", "text/javascript; charset=utf-8"),
     "/coordinates.js": ("coordinates.js", "text/javascript; charset=utf-8"),
     "/terrain-outlines.js": ("terrain-outlines.js", "text/javascript; charset=utf-8"),
@@ -421,6 +428,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
+        if path == '/api/campaign':
+            data = campaign_feed.current()
+            payload = json.dumps(data).encode()
+            self._headers(200 if data else 503, 'application/json; charset=utf-8', len(payload))
+            self.wfile.write(payload)
+            return
         if path == '/api/releases':
             payload=json.dumps(release_versions.snapshot()).encode()
             self._headers(200,'application/json; charset=utf-8',len(payload));self.wfile.write(payload)
