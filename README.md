@@ -28,3 +28,26 @@ The F99th Live Ops dashboard displays DCS mission status, briefings, pilot posit
 | hooks/ | Export DCS status, pilot roster and aircraft telemetry. |
 | assets/, Launcher/ | Supply dashboard graphics, the desktop icon and manual startup scripts. |
 
+## Campaign Operations
+
+Open /campaign for the separate Foothold Syria Extended 6.6.0 Modern PvE map.
+The map reads saved progress every 60 seconds, independently of aircraft tracking.
+Blue control is Blue / (Blue + Red + active neutral). Hidden records contribute
+only to totals. Links reflect saved connections, not live convoy activity.
+A running mission with a save older than 180 seconds shows an overdue warning.
+Paused, offline and other missions display the last saved snapshot. On relay
+failure an open page keeps the previous view with a warning until recovery.
+
+1. On Pennsylvania deploy relay/foothold.py alongside relay/pennsy_feed.py.
+   Restart only the relay with its existing allowlist and --saved-games pointing
+   at the dedicated profile containing Missions/Saves/footholdSyria_Extended_0.1.lua.
+2. On Georgia update app.py, campaign_feed.py, index.html, briefings.html,
+   campaign.html, campaign.css, campaign.js and vendor/. Keep the existing
+   F99TH_PA_RELAY_URL ending in /api/pilots. Restart only the web app.
+3. Check /api/campaign and /campaign, then / and /briefings. No DCS changes.
+   Restore the previous relay and dashboard files to roll back.
+
+Run python -m unittest -v test_campaign before deploying. Tests use synthetic saves.
+The collector expects the 76-record Syria layout. Check counts, hidden metadata,
+save naming and connection format before registering a different scenario.
+Leaflet 1.9.4 is included under vendor/ with its license. Map tiles use OpenStreetMap.

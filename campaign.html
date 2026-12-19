@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foothold Syria | F99th Campaign Operations</title>
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="/campaign.css">
+<script defer src="/vendor/leaflet.js"></script>
+<script defer src="/campaign.js"></script>
+</head>
+<body>
+<header>
+  <img src="/assets/f99th-patch.jpg" alt="F99th" width="54" height="54">
+  <div><small>FIGHTING 99TH FIGHTER WING</small><h1>CAMPAIGN <span>OPERATIONS</span></h1></div>
+  <nav><a href="/">Live Ops</a><a href="/briefings">Briefings</a><a aria-current="page" href="/campaign">Campaign</a></nav>
+</header>
+<main>
+<section>
+  <div class="top"><div><small>PENNSYLVANIA / DCS WORLD</small><h2>Foothold Syria</h2></div>
+  <button id="fit">Fit zones</button></div>
+  <div id="map" aria-label="Foothold Syria campaign map"></div>
+  <div class="options"><label><input type="checkbox" id="links" checked> Connections</label><label><input type="checkbox" id="names" checked> Zone labels</label><label><input type="checkbox" id="inactive"> Inactive</label></div>
+</section>
+<aside>
+  <div class="summary"><small>ACTIVE ZONE CONTROL</small>
+  <div class="score"><b id="score">—</b><span id="fraction">Awaiting save</span></div>
+  <div id="bar"></div><div id="counts"></div>
+  <div id="status" role="status">Checking campaign…</div>
+  <div id="saved"></div></div>
+  <div class="search"><small>ZONE DIRECTORY</small><input id="query" type="search" placeholder="Find a zone" aria-label="Find a zone">
+  <div id="detail">Select a zone for details.</div></div>
+  <div id="list"></div>
+  <footer id="note"></footer>
+</aside>
+</main>
+</body></html>

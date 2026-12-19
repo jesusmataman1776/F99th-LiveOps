@@ -9,6 +9,10 @@ No DCS/SRS/DCSServerBot administration or credentials are exposed.
 from __future__ import annotations
 
 import argparse
+if __package__:
+    from . import foothold
+else:
+    import foothold
 import server_details
 import json
 import math
@@ -134,10 +138,13 @@ def create_handler(telemetry_dir, allowed_clients):
             if self.client_address[0] not in allowed_clients:
                 self.send_error(403, "Forbidden")
                 return
-            if self.path not in ("/api/pilots", "/health"):
+            if self.path not in ("/api/pilots", "/health", "/api/campaign"):
                 self.send_error(404, "Not found")
                 return
-            if self.path == "/health":
+            if self.path == "/api/campaign":
+                status, _, _ = fresh_json(telemetry_dir / "server_status.json")
+                response = foothold.snapshot(SAVED_GAMES, status)
+            elif self.path == "/health":
                 response = {"service": "PennsyServer telemetry", "ready": True}
             else:
                 response = get_feed(telemetry_dir)
