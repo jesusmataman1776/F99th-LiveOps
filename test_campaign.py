@@ -158,6 +158,21 @@ class CampaignTest(unittest.TestCase):
             with urlopen(ga+'/health') as res:
                 self.assertEqual(res.headers['X-Frame-Options'],'DENY')
 
+    def test_english_basemap_permissions(self):
+        with serve(app.Handler) as ga:
+            for path in ('/campaign', '/campaign.html', '/campaign?server=pennsylvania'):
+                with urlopen(ga+path) as res:
+                    csp=res.headers['Content-Security-Policy']
+                    self.assertIn("https://tiles.openfreemap.org",csp)
+                    self.assertIn("https://unpkg.com",csp)
+                    self.assertIn("worker-src 'self' blob:",csp)
+                    self.assertIn(b'basemap-status',res.read())
+            for path in ('/', '/briefings', '/health'):
+                with urlopen(ga+path) as res:
+                    csp=res.headers['Content-Security-Policy']
+                    self.assertNotIn('openfreemap.org',csp)
+                    self.assertNotIn('unpkg.com',csp)
+
     def test_relay_acl(self):
         with serve(pennsy_feed.create_handler(Path('.'),set())) as pa:
             with self.assertRaises(HTTPError) as err:

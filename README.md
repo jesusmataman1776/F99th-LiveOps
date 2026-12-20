@@ -35,6 +35,8 @@ or Paused Foothold mission. It opens /campaign?server=georgia or
 /campaign?server=pennsylvania. /campaign automatically selects an active site
 (Pennsylvania first when both are active). The normal world map is unchanged.
 
+The Campaign page uses OpenFreeMap Positron vector tiles, localized with English names first, Latin transliterations second, and local names only where neither exists. MapLibre GL JS and its Leaflet adapter load from version-pinned, integrity-checked CDN assets. No map account or key is needed. Visitors with disabled WebGL, network errors or blocked dependencies automatically retain the standard OpenStreetMap basemap; campaign zones and controls stay available. Only the Campaign page permits the required CDN, map tile and WebGL worker resources.
+
 The read-only reader matches the active mission archive, reads its theatre and
 literal Foothold save declarations, then verifies that the mission-written
 Missions/Saves/foothold.status marker identifies a matching save inside that
@@ -59,3 +61,5 @@ Caucasus, per-server selection, mission switches, stale/mismatched saves,
 public field filtering and relay ACLs. Other Foothold variants are supported
 when their archive declares a matching literal save basename and their save
 uses the supported zonePersistance layout; unrecognized layouts fail closed.
+
+For a browser integration test on a Windows host with Node.js 22+ and Edge, run `node test_english_browser.cjs http://127.0.0.1:18765` against an isolated staging instance with a verified active Pennsylvania Foothold feed. This checks labels, overlays, zoom/pan, mobile layout, and map-provider failure fallback. Use the existing local test route; never expose the staging port publicly.

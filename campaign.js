@@ -5,9 +5,84 @@ let site = params.get('server') === 'georgia' ? 'georgia' : params.get('server')
 const serverName = s => s === 'georgia' ? 'Georgia' : 'Pennsylvania';
 const map = L.map('map', {zoomSnap:0.25,minZoom:2,maxZoom:14}).setView([20,0],2);
 map.attributionControl.setPrefix(false);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+// Keep the standard basemap and campaign overlays available if the English renderer fails.
+const raster = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Leaflet'
 }).addTo(map);
+const basemapStatus = $('basemap-status');
+const pane = map.createPane('englishBasemap');
+pane.style.zIndex = '210';
+pane.style.visibility = 'hidden';
+let englishLayer, englishReady = false, englishFailed = false, basemapTimer;
+function showFallback(){
+  if(englishFailed) return;
+  englishFailed = true;
+  clearTimeout(basemapTimer);
+  pane.style.visibility = 'hidden';
+  if(englishLayer && map.hasLayer(englishLayer)){
+    try{ map.removeLayer(englishLayer); }catch{}
+  }
+  if(!map.hasLayer(raster)) raster.addTo(map);
+  basemapStatus.textContent = 'Standard map · English map unavailable';
+  basemapStatus.dataset.mode = 'fallback';
+}
+function loadAsset(tag, url, integrity){
+  return new Promise((resolve,reject)=>{
+    const el = document.createElement(tag);
+    if(tag==='script') el.src=url;
+    else {el.rel='stylesheet';el.href=url;}
+    el.integrity=integrity;
+    el.crossOrigin='anonymous';
+    const timeout=setTimeout(()=>{el.remove();reject(Error('Map asset timeout'));},12000);
+    el.onload=()=>{clearTimeout(timeout);resolve();};
+    el.onerror=()=>{clearTimeout(timeout);el.remove();reject(Error('Map asset unavailable'));};
+    document.head.append(el);
+  });
+}
+const hasPlaceName = value => Array.isArray(value) ? value.some(hasPlaceName) :
+  typeof value==='string' && /^(name|name_en|name:en|name:latin|name:nonlatin)$/.test(value);
+async function initEnglishBasemap(){
+  try{
+    await Promise.all([
+      loadAsset('script','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js','sha384-GfxBM9x46BaAFxtCq39Fxir8fNZ4VDnwgfi6Kzi5/F1tAFsm0amuuV8kd+Pxzuf/'),
+      loadAsset('link','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css','sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd')
+    ]);
+    await loadAsset('script','https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js','sha384-4CB9Vtol9LN6lGgBCvmPLbUEZwilrqIvPieSRurgAXAB7FVJaLS9n8WyAIA5wjQ+');
+    const response=await fetch('https://tiles.openfreemap.org/styles/positron',{signal:AbortSignal.timeout(12000)});
+    if(!response.ok) throw Error('Map style unavailable');
+    const style=await response.json();
+    let changed=0;
+    for(const entry of style.layers){
+      const field=entry.layout?.['text-field'];
+      if(entry.type==='symbol' && hasPlaceName(field)){
+        entry.layout['text-field']=['coalesce',['get','name_en'],['get','name:en'],['get','name:latin'],['get','name']];
+        changed++;
+      }
+    }
+    if(!changed) throw Error('Map style has no geographic labels');
+    englishLayer=L.maplibreGL({
+      style,pane:'englishBasemap',interactive:false,
+      attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> © OpenMapTiles · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    });
+    englishLayer.addTo(map);
+    const gl=englishLayer.getMaplibreMap();
+    let errors=0;
+    basemapTimer=setTimeout(showFallback,20000);
+    gl.on('error',()=>{if(++errors>=4)showFallback();});
+    gl.getCanvas().addEventListener('webglcontextlost',showFallback,{once:true});
+    gl.on('idle',()=>{
+      if(englishFailed)return;
+      errors=0;
+      if(englishReady)return;
+      englishReady=true;
+      clearTimeout(basemapTimer);
+      pane.style.visibility='visible';
+      map.removeLayer(raster);
+      basemapStatus.textContent='English map · Latin names where available';
+      basemapStatus.dataset.mode='english';
+    });
+  }catch{showFallback();}
+}
 const layer = L.layerGroup().addTo(map);
 const sides = [2,1,0,-1];
 const labels = ['Blue','Red','Neutral','Inactive'];
@@ -172,4 +247,5 @@ for(const id of ['links','names','inactive']) $(id).onchange=draw;
 map.on('moveend',draw);
 refresh();
 setInterval(refresh,10000);
+initEnglishBasemap();
 

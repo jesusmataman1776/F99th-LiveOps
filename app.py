@@ -418,7 +418,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Origin") == "https://f99th.com":
                 self.send_header("Access-Control-Allow-Origin", "https://f99th.com")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        campaign_page = code == 200 and urlsplit(self.path).path in ("/campaign", "/campaign.html")
+        campaign_csp = (
+            "default-src 'self'; script-src 'self' https://unpkg.com; "
+            "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+            "connect-src 'self' https://tiles.openfreemap.org; "
+            "img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; "
+            "font-src 'self' data:; worker-src 'self' blob:; child-src 'none'; "
+        )
         self.send_header("Content-Security-Policy",
+                         (campaign_csp if campaign_page else (
                          "default-src 'self'; "
                          "script-src 'self'; "
                          "style-src 'self' 'unsafe-inline'; "
@@ -426,6 +435,7 @@ class Handler(BaseHTTPRequestHandler):
                          "img-src 'self' data: https://tile.openmaps.fr https://tile.openstreetmap.org https://basemaps.cartocdn.com; "
                          "font-src 'self' data:; "
                          "worker-src 'self'; child-src 'none'; "
+                         )) +
                          f"object-src 'none'; frame-ancestors {frame_ancestors}; base-uri 'none'; form-action 'none'")
         self.end_headers()
 
