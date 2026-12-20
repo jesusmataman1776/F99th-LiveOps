@@ -421,6 +421,16 @@ function renderServers(servers){
   for(const [site,label] of [['georgia','Georgia'],['pennsylvania','Pennsylvania']]){
     const data=servers[site]||{}, live=data.connected===true||data.status_live===true;
     const details=data.services||{}, conditions=data.conditions||{};
+    const campaign=byId(site+'-campaign');
+    const active=(data.connected===true||data.status_live===true) &&
+      ['Running','Paused'].includes(data.mission_state) && /(?:^|[^a-z0-9])foothold(?:[^a-z0-9]|$)/i.test(data.mission||'');
+    if(campaign){
+      campaign.textContent=active?'Campaign Map · '+(data.terrain||'Foothold'):'No active Foothold campaign';
+      campaign.title=active?data.mission:'Campaign Map is available when Foothold is active';
+      campaign.setAttribute('aria-disabled',String(!active));
+      if(active){campaign.href='/campaign?server='+site;campaign.removeAttribute('tabindex');}
+      else{campaign.removeAttribute('href');campaign.tabIndex=-1;}
+    }
     const age=data.status_age_seconds??data.age_seconds;
     setText(site+'-feed',live?`LIVE / ${age??'?'}s`:'Offline / stale');
     for(const [key,value] of Object.entries({mission:data.mission,terrain:data.terrain,state:data.mission_state,weather:conditions.weather,elapsed:prettyTime(data.mission_elapsed_seconds),count:data.pilot_count??data.connected_players})){
@@ -451,3 +461,4 @@ async function refreshReleaseVersions(){
   }catch{for(const key of ['dcs','srs'])setText(key+'-latest','Latest: unavailable');}
 }
 refreshReleaseVersions();setInterval(refreshReleaseVersions,60000);
+
