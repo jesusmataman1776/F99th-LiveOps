@@ -1,5 +1,6 @@
 """Independent, bounded PA campaign cache. Never forward raw relay responses."""
 import json
+import math
 import threading
 import time
 from urllib.parse import urljoin
@@ -15,7 +16,7 @@ def public(data):
     if not isinstance(data, dict) or data['state'] not in ('Running','Paused','Offline','Other mission'):
         raise ValueError
     counts = data['counts']
-    if len(counts) != 4 or any(type(n) is not int or n < 0 for n in counts) or sum(counts) != 76:
+    if len(counts) != 4 or any(type(n) is not int or n < 0 for n in counts) or not 1 <= sum(counts) <= 512:
         raise ValueError
     saved = data['saved']
     if type(saved) is not int or not 0 < saved <= time.time()+60:
@@ -26,15 +27,24 @@ def public(data):
         name = z['name']
         if not isinstance(name,str) or not 1 <= len(name) <= 100 or name in names:
             raise ValueError
-        if not (25 < z['lat'] < 45 and 25 < z['lon'] < 50 and type(z['level']) is int
+        if not (type(z['lat']) in (int, float) and type(z['lon']) in (int, float)
+                and math.isfinite(z['lat']) and math.isfinite(z['lon'])
+                and -90 <= z['lat'] <= 90 and -180 <= z['lon'] <= 180 and type(z['level']) is int
                 and type(z['side']) is int and -1 <= z['side'] <= 2):
             raise ValueError
         names.add(name)
         zones.append({k:z[k] for k in ('name','side','level','lat','lon')})
-    if not 1 <= len(zones) <= 76 or len(data['links']) > 512:
+    if not 1 <= len(zones) <= sum(counts) or len(data['links']) > 512:
         raise ValueError
     links = [[a,b] for a,b in data['links'] if a in names and b in names]
-    return dict(saved=saved, state=data['state'], counts=counts, zones=zones, links=links)
+    result = dict(saved=saved, state=data['state'], counts=counts, zones=zones, links=links)
+    for key in ('mission', 'terrain'):
+        value = data.get(key)
+        if value is not None:
+            if not isinstance(value, str) or not 1 <= len(value) <= 200 or any(ord(ch) < 32 for ch in value):
+                raise ValueError
+            result[key] = value
+    return result
 
 
 def current():
