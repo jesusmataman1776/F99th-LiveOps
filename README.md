@@ -63,3 +63,4 @@ when their archive declares a matching literal save basename and their save
 uses the supported zonePersistance layout; unrecognized layouts fail closed.
 
 For a browser integration test on a Windows host with Node.js 22+ and Edge, run `node test_english_browser.cjs http://127.0.0.1:18765` against an isolated staging instance with a verified active Pennsylvania Foothold feed. This checks labels, overlays, zoom/pan, mobile layout, and map-provider failure fallback. Use the existing local test route; never expose the staging port publicly.
+Run `node test_no_webgl.cjs http://127.0.0.1:18765` separately to confirm a browser without WebGL can still pan, zoom, view the standard basemap, and inspect campaign zones.

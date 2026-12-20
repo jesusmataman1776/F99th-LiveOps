@@ -43,6 +43,10 @@ const hasPlaceName = value => Array.isArray(value) ? value.some(hasPlaceName) :
   typeof value==='string' && /^(name|name_en|name:en|name:latin|name:nonlatin)$/.test(value);
 async function initEnglishBasemap(){
   try{
+    // Avoid registering a vector layer at all on browsers without WebGL2.
+    const probe=document.createElement('canvas').getContext('webgl2');
+    if(!probe) throw Error('WebGL2 unavailable');
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
     await Promise.all([
       loadAsset('script','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js','sha384-GfxBM9x46BaAFxtCq39Fxir8fNZ4VDnwgfi6Kzi5/F1tAFsm0amuuV8kd+Pxzuf/'),
       loadAsset('link','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css','sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd')
@@ -64,6 +68,15 @@ async function initEnglishBasemap(){
       style,pane:'englishBasemap',interactive:false,
       attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> © OpenMapTiles · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
     });
+    // The pinned adapter's onRemove assumes its GL constructor succeeded.
+    // Make partial initialization safe so Leaflet can always detach its events.
+    const removeVector=englishLayer.onRemove;
+    englishLayer.onRemove=function(targetMap){
+      if(this.getMaplibreMap()) {
+        try { removeVector.call(this,targetMap); return; } catch{}
+      }
+      this.getContainer()?.remove();
+    };
     englishLayer.addTo(map);
     const gl=englishLayer.getMaplibreMap();
     let errors=0;
