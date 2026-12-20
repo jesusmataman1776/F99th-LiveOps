@@ -30,24 +30,32 @@ The F99th Live Ops dashboard displays DCS mission status, briefings, pilot posit
 
 ## Campaign Operations
 
-Open /campaign for the separate Foothold Syria Extended 6.6.0 Modern PvE map.
-The map reads saved progress every 60 seconds, independently of aircraft tracking.
-Blue control is Blue / (Blue + Red + active neutral). Hidden records contribute
-only to totals. Links reflect saved connections, not live convoy activity.
-A running mission with a save older than 180 seconds shows an overdue warning.
-Paused, offline and other missions display the last saved snapshot. On relay
-failure an open page keeps the previous view with a warning until recovery.
+The Campaign Map button on each server card is enabled only for a fresh Running
+or Paused Foothold mission. It opens /campaign?server=georgia or
+/campaign?server=pennsylvania. /campaign automatically selects an active site
+(Pennsylvania first when both are active). The normal world map is unchanged.
 
-1. On Pennsylvania deploy relay/foothold.py alongside relay/pennsy_feed.py.
-   Restart only the relay with its existing allowlist and --saved-games pointing
-   at the dedicated profile containing Missions/Saves/footholdSyria_Extended_0.1.lua.
-2. On Georgia update app.py, campaign_feed.py, index.html, briefings.html,
-   campaign.html, campaign.css, campaign.js and vendor/. Keep the existing
-   F99TH_PA_RELAY_URL ending in /api/pilots. Restart only the web app.
-3. Check /api/campaign and /campaign, then / and /briefings. No DCS changes.
-   Restore the previous relay and dashboard files to roll back.
+The read-only reader matches the active mission archive, reads its theatre and
+literal Foothold save declarations, then verifies that the mission-written
+Missions/Saves/foothold.status marker identifies a matching save inside that
+directory. A save must have been written during the current session. Missing,
+ambiguous, unsupported or malformed data results in an unavailable map, not a
+fallback to another campaign. Hidden records contribute only to totals. Zone
+control excludes inactive zones, and connections show saved links. The map
+rechecks mission identity and progress every 10 seconds.
 
-Run python -m unittest -v test_campaign before deploying. Tests use synthetic saves.
-The collector expects the 76-record Syria layout. Check counts, hidden metadata,
-save naming and connection format before registering a different scenario.
-Leaflet 1.9.4 is included under vendor/ with its license. Map tiles use OpenStreetMap.
+1. On Pennsylvania deploy relay/foothold.py alongside the existing
+   pennsy_feed.py. Restart only the existing private telemetry relay.
+2. On Georgia deploy app.py, campaign_feed.py, relay/foothold.py, index.html,
+   app.js, style.css, campaign.html and campaign.js. Preserve site-local
+   configuration, production dashboard customizations and existing vendor files.
+   Restart only the web app.
+3. Verify /api/campaign?server=pennsylvania and /api/campaign?server=georgia,
+   /campaign, / and /briefings. No DCS mission or save modifications.
+4. Restore backed-up files and restart only the affected services for rollback.
+
+Run python -m unittest -v test_campaign before deploying. Tests cover Syria,
+Caucasus, per-server selection, mission switches, stale/mismatched saves,
+public field filtering and relay ACLs. Other Foothold variants are supported
+when their archive declares a matching literal save basename and their save
+uses the supported zonePersistance layout; unrecognized layouts fail closed.

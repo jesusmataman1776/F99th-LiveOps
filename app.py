@@ -26,7 +26,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 HERE = Path(__file__).resolve().parent
 LIVEOPS_TELEMETRY = Path(r"C:\F99th\LiveOps\telemetry")
@@ -432,7 +432,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         if path == '/api/campaign':
-            data = campaign_feed.current()
+            site = parse_qs(urlsplit(self.path).query).get('server', ['pennsylvania'])[0]
+            if site not in ('georgia', 'pennsylvania'):
+                self._error(400, b'Unknown server')
+                return
+            data = campaign_feed.current(site, _mission_telemetry() if site == 'georgia' else None, MISSION_ROOTS)
             payload = json.dumps(data).encode()
             self._headers(200 if data else 503, 'application/json; charset=utf-8', len(payload))
             self.wfile.write(payload)
@@ -549,3 +553,4 @@ if __name__ == "__main__":
     finally:
         if web is not None:
             web.server_close()
+

@@ -1,6 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const map = L.map('map', {zoomSnap:0.25,minZoom:5,maxZoom:14}).setView([34.6,35.5],7);
+const params = new URLSearchParams(location.search);
+let site = params.get('server') === 'georgia' ? 'georgia' : params.get('server') === 'pennsylvania' ? 'pennsylvania' : null;
+const serverName = s => s === 'georgia' ? 'Georgia' : 'Pennsylvania';
+const map = L.map('map', {zoomSnap:0.25,minZoom:2,maxZoom:14}).setView([20,0],2);
 map.attributionControl.setPrefix(false);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Leaflet'
@@ -11,7 +14,8 @@ const labels = ['Blue','Red','Neutral','Inactive'];
 const colors = ['#4aaeff','#ff646c','#f4c864','#9baabb'];
 const color = z => colors[sides.indexOf(z.side)];
 const point = z => [z.lat,z.lon];
-let data, selected, offline = false;
+let data, selected, offline = false, pending = false;
+const missionKey = v => String(v||'').replace(/\\/g,'/').split('/').pop().replace(/\.miz$/i,'').toLowerCase();
 const visible = () => data.zones.filter(z => z.side !== -1 || $('inactive').checked);
 function fit(){
   if(data && visible().length) map.fitBounds(visible().map(point),{padding:[35,35],maxZoom:9});
@@ -82,7 +86,7 @@ function health(){
   const age=data ? Date.now()/1000-data.saved : Infinity;
   const good=!offline && data?.state==='Running' && age<=180;
   $('status').classList.toggle('ok',good);
-  $('status').textContent=offline ? (data?'Relay unavailable · Last known save':'Campaign feed unavailable') :
+  $('status').textContent=offline ? (data?'Feed unavailable · Last verified campaign':'No verified active campaign save') :
     good?'Running · Recent save':data.state==='Running'?'Running · Save overdue':data.state+' · Saved snapshot';
 }
 function render(){
@@ -109,24 +113,63 @@ function render(){
   health();
   draw();
 }
+function clearCampaign(message){
+  data=null; selected=null; layer.clearLayers();
+  $('campaign-title').textContent=message;
+  $('terrain-label').textContent='';
+  $('score').textContent='—'; $('fraction').textContent='Awaiting verified save';
+  for(const id of ['counts','bar','list']) $(id).replaceChildren();
+  for(const id of ['saved','note']) $(id).textContent='';
+  $('detail').textContent='Select a zone for details.';
+  offline=true;health();
+  map.setView([20,0],2);
+}
+function active(s){
+  return (s?.connected===true||s?.status_live===true) && ['Running','Paused'].includes(s.mission_state) &&
+    /(?:^|[^a-z0-9])foothold(?:[^a-z0-9]|$)/i.test(s.mission||'');
+}
 async function refresh(){
+  if(pending)return;
+  pending=true;
+  let knownMission=null;
   try{
-    const res=await fetch('/api/campaign',{cache:'no-store',signal:AbortSignal.timeout(9000)});
-    if(!res.ok) throw Error();
+    // The active mission is checked independently of cached campaign progress.
+    const status=await fetch('/api/world',{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    if(!status.ok)throw Error();
+    const servers=(await status.json()).servers||{};
+    const chosen=site || (active(servers.pennsylvania)?'pennsylvania':active(servers.georgia)?'georgia':null);
+    const mission=servers[chosen];
+    if(!chosen||!active(mission)){
+      clearCampaign('No active Foothold campaign');return;
+    }
+    knownMission=mission;
+    $('server-label').textContent=serverName(chosen).toUpperCase()+' / DCS WORLD';
+    const identityChanged=!data||missionKey(data.mission)!==missionKey(mission.mission)||data.site!==chosen;
+    if(identityChanged)clearCampaign(mission.mission);
+    $('campaign-title').textContent=mission.mission;
+    $('terrain-label').textContent=mission.terrain||'';
+    const res=await fetch('/api/campaign?server='+chosen,{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    if(!res.ok)throw Error();
     const next=await res.json();
+    if(missionKey(next.mission)!==missionKey(mission.mission) || (mission.terrain && next.terrain!==mission.terrain))throw Error();
     const first=!data;
-    data=next;
+    data={...next,site:chosen};
+    $('campaign-title').textContent=data.mission;
+    $('terrain-label').textContent=data.terrain;
     offline=false;
-    if(first) fit();
+    if(first)fit();
     render();
   }catch{
     offline=true;
-    health();
-  }
+    // A failed status check must not show an obsolete campaign as current.
+    clearCampaign(knownMission?.mission||'Campaign feed unavailable');
+    if(knownMission)$('terrain-label').textContent=knownMission.terrain||'';
+  }finally{pending=false;}
 }
 $('fit').onclick=()=>{selected=null;fit();draw()};
 $('query').oninput=directory;
 for(const id of ['links','names','inactive']) $(id).onchange=draw;
 map.on('moveend',draw);
 refresh();
-setInterval(refresh,60000);
+setInterval(refresh,10000);
+
